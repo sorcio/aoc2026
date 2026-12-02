@@ -33,6 +33,24 @@ impl Unindentable for [u8] {
     }
 }
 
+pub trait Trimmable {
+    fn trim_trailing_newlines(&self) -> &Self;
+}
+impl Trimmable for str {
+    fn trim_trailing_newlines(&self) -> &str {
+        self.trim_end_matches('\n')
+    }
+}
+impl Trimmable for [u8] {
+    fn trim_trailing_newlines(&self) -> &[u8] {
+        let mut bytes = self;
+        while let Some(rest) = bytes.strip_suffix(b"\n") {
+            bytes = rest;
+        }
+        bytes
+    }
+}
+
 trait ParserOrNone<'s, T: ?Sized> {
     type Parsed;
     fn parse(self, input: &'s T) -> Self::Parsed;
@@ -148,16 +166,15 @@ macro_rules! known_input_tests {
             $(
                 #[test]
                 fn $solver_name() {
-                    use std::borrow::Borrow;
-                    use $crate::testing::{CorrectResultTest, Unindentable};
+                    use $crate::testing::{CorrectResultTest, Trimmable};
                     #[allow(unused_variables)]
                     let parser = $per_part_parser;
-                    let example_data = $input.unindent();
+                    let example_data = $input.trim_trailing_newlines();
                     {
                     CorrectResultTest {
                         parser,
                         solver: super::$solver_name,
-                        example: example_data.borrow(),
+                        example: example_data,
                         result: &$result,
                         marker: std::marker::PhantomData,
                     }.test();

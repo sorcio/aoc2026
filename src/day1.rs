@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::hash::Hash;
 
 use aoc_runner_derive::{aoc, aoc_generator};
 use aoc_utils::{example_tests, known_input_tests};
@@ -8,50 +9,51 @@ fn parse(input: &str) -> Vec<u32> {
     input.lines().map(|s| s.parse().unwrap()).collect()
 }
 
+fn count_distinct<T: Copy + Eq + Hash>(entries: &[T]) -> HashMap<T, u32> {
+    let mut counter = HashMap::new();
+    for x in entries {
+        counter
+            .entry(*x)
+            .and_modify(|count| *count += 1)
+            .or_insert(1);
+    }
+    counter
+}
+
 #[aoc(day1, part1)]
 fn part1(input: &[u32]) -> u32 {
-    let mut counter = HashMap::new();
-    for x in input {
-        counter
-            .entry(x)
-            .and_modify(|count| *count += 1)
-            .or_insert(0);
-    }
-
+    let counter = count_distinct(input);
     const K: usize = 3;
     let top_k = counter
         .into_iter()
-        .fold(Vec::with_capacity(K + 1), |mut acc, (k, v)| {
+        .fold(Vec::with_capacity(K), |mut acc, (k, v)| {
             let index = acc.partition_point(|(_, x)| *x >= v);
-            acc.insert(index, (k, v));
-            acc.truncate(K);
+            if index < K {
+                acc.truncate(K - 1);
+                acc.insert(index, (k, v));
+            }
             acc
         });
     debug_assert_eq!(top_k.len(), K);
-    top_k.into_iter().fold(1, |prod, (k, _)| prod * *k)
+    top_k.into_iter().fold(1, |prod, (k, _)| prod * k)
 }
 
 #[aoc(day1, part2)]
 fn part2(input: &[u32]) -> u32 {
-    let mut counter = HashMap::new();
-    for x in input {
-        counter
-            .entry(x)
-            .and_modify(|count| *count += 1)
-            .or_insert(0);
-    }
-
+    let counter = count_distinct(input);
     const K: usize = 3;
-    let top_k = counter
+    let bottom_k = counter
         .into_iter()
-        .fold(Vec::with_capacity(K + 1), |mut acc, (k, v)| {
+        .fold(Vec::with_capacity(K), |mut acc, (k, v)| {
             let index = acc.partition_point(|(_, x)| *x < v);
-            acc.insert(index, (k, v));
-            acc.truncate(K);
+            if index < K {
+                acc.truncate(K - 1);
+                acc.insert(index, (k, v));
+            }
             acc
         });
-    debug_assert_eq!(top_k.len(), K);
-    top_k.into_iter().fold(1, |prod, (k, _)| prod * *k)
+    debug_assert_eq!(bottom_k.len(), K);
+    bottom_k.into_iter().fold(1, |prod, (k, _)| prod * k)
 }
 
 example_tests! {
