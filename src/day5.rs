@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 
 use aoc_runner_derive::{aoc, aoc_generator};
 
@@ -131,6 +131,7 @@ mod types {
         Backspace,
     }
 
+    #[inline(always)]
     pub(super) fn apply_button<const N: usize>(button: &FancyButton, s: &mut DigitString<N>) {
         match button {
             FancyButton::Append(digit) => s.append_digit(*digit),
@@ -266,76 +267,44 @@ fn part1(input: &[FancyButton]) -> u32 {
     outcomes.iter().sum()
 }
 
-#[aoc(day5, part2, slow)]
-fn part2(input: &[FancyButton]) -> u32 {
-    let mut outcomes = HashMap::new();
-
-    // seed outcomes with len 1 (one button click)
-    for button in input {
-        let mut display = DigitString::<4>::default();
-        apply_button(button, &mut display);
-        let value = display.value();
-        outcomes.entry(value).or_insert(display);
-    }
-
-    loop {
-        let distinct_outcomes = outcomes.len();
-
-        let mut new_entries = Vec::new();
-        for entry_value in outcomes.values() {
-            for button in input {
-                let mut display = entry_value.clone();
-                apply_button(button, &mut display);
-                let value = display.value();
-                if !outcomes.contains_key(&value) {
-                    new_entries.push(display);
-                }
-            }
-        }
-        for entry in new_entries {
-            outcomes.insert(entry.value(), entry);
-        }
-        if outcomes.len() == distinct_outcomes {
-            break;
-        }
-    }
-    outcomes.keys().sum()
-}
-
 #[aoc(day5, part2, dfs)]
 fn part2_dfs(input: &[FancyButton]) -> u32 {
-    let mut stack = Vec::new();
-    // let mut seen = HashSet::new();
-    let mut seen = [false; 10000];
+    let mut stack = vec![DigitString::<4>::default()];
+    let mut seen = BoolArray::<10000>::new();
+    seen.insert(0);
 
-    // seed starters with len 1 (one button click)
-    for button in input {
-        let mut display = DigitString::<4>::default();
-        apply_button(button, &mut display);
-        let value = display.value();
-        if !seen[value as usize] {
-            seen[value as usize] = true;
-            stack.push(display);
-        }
-    }
-
+    let mut sum = 0;
     while let Some(display) = stack.pop() {
+        sum += display.value();
         for button in input {
             let mut display = display.clone();
             apply_button(button, &mut display);
             let value = display.value();
-            if !seen[value as usize] {
-                seen[value as usize] = true;
+            if seen.insert(value) {
                 stack.push(display);
             }
         }
     }
 
-    seen.iter()
-        .enumerate()
-        .filter(|(_, v)| **v)
-        .map(|(i, _)| i as u32)
-        .sum()
+    sum
+}
+
+struct BoolArray<const N: usize> {
+    data: [bool; N],
+}
+impl<const N: usize> BoolArray<N> {
+    fn new() -> Self {
+        Self { data: [false; _] }
+    }
+    fn insert(&mut self, value: u32) -> bool {
+        debug_assert!(value < N.try_into().unwrap());
+        if !self.data[value as usize] {
+            self.data[value as usize] = true;
+            true
+        } else {
+            false
+        }
+    }
 }
 
 #[cfg(test)]
@@ -378,13 +347,11 @@ mod tests {
 example_tests! {
     "[9] [*9] [/2] [1->9] [oct] [bksp]",
     part1 => 4268,
-    part2 => 35332647,
     part2_dfs => 35332647,
 }
 
 known_input_tests! {
     input: include_str!("../input/2026/day5.txt"),
     part1 => 21505,
-    part2 => 39105514,
     part2_dfs => 39105514,
 }
